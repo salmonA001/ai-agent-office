@@ -160,19 +160,23 @@ export function currentTier() {
 /** The bit of the WebGPU API used here (the full types aren't installed). */
 type WebGpu = { requestAdapter(o?: { powerPreference?: string }): Promise<{ features: { has(f: string): boolean } } | null> };
 
-async function load(): Promise<MLCEngine> {
+/** The WebLLM weight build for this GPU: half-precision is smaller and faster, but not every GPU supports it. */
+async function weightFormat() {
   const gpu = (navigator as Navigator & { gpu: WebGpu }).gpu;
   const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) throw new Error("No graphics adapter is available for WebGPU.");
-  // half-precision weights are smaller and faster, but not every GPU supports them
-  const f16 = adapter.features.has("shader-f16");
+  return adapter.features.has("shader-f16") ? "q4f16_1" : "q4f32_1";
+}
+
+async function load(): Promise<MLCEngine> {
+  const format = await weightFormat();
   const { CreateMLCEngine } = await importFresh(() => import("@mlc-ai/web-llm"));
   // try the wanted size first, then smaller ones (e.g. not enough graphics memory)
   const order = TIERS.slice(0, TIERS.indexOf(wantedTier()) + 1).reverse();
   let lastError: Error | null = null;
   for (const tier of order) {
     loadedTier = tier;
-    const id = `${MODELS[tier].base}-${f16 ? "q4f16_1" : "q4f32_1"}-MLC`;
+    const id = `${MODELS[tier].base}-${format}-MLC`;
     setState({ status: "loading", progress: 0, text: "", tier });
     try {
       const engine = await CreateMLCEngine(id, {
@@ -350,13 +354,15 @@ export function describeImage(dataUrl: string, question: string, signal: AbortSi
     enginePromise = null;
     const text = await pending?.catch(() => null);
     await text?.unload().catch(() => {});
-    const gpu = (navigator as Navigator & { gpu: WebGpu }).gpu;
-    const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
-    const f16 = adapter?.features.has("shader-f16") ?? false;
+    const format = await weightFormat();
     const { CreateMLCEngine } = await importFresh(() => import("@mlc-ai/web-llm"));
     setState({ status: "loading", progress: 0, text: "", tier: "vision" });
-    const engine = await CreateMLCEngine(`${VISION_MODEL.base}-${f16 ? "q4f16_1" : "q4f32_1"}-MLC`, {
+    const engine = await CreateMLCEngine(`${VISION_MODEL.base}-${format}-MLC`, {
       initProgressCallback: (r) => setState({ status: "loading", progress: r.progress, text: r.text, tier: "vision" }),
+    }).catch((err: Error) => {
+      // otherwise the banner keeps showing the vision model as loading
+      setState({ status: "error", message: err.message });
+      throw err;
     });
     setState({ status: "idle" });
     const onAbort = () => void engine.interruptGenerate();
