@@ -152,11 +152,6 @@ export function wantedTier(): ModelTier {
   return choice === "auto" ? autoTier() : choice;
 }
 
-/** The tier actually loaded (or loading), for the per-tier output length. */
-export function currentTier() {
-  return loadedTier;
-}
-
 /** The bit of the WebGPU API used here (the full types aren't installed). */
 type WebGpu = { requestAdapter(o?: { powerPreference?: string }): Promise<{ features: { has(f: string): boolean } } | null> };
 
@@ -256,7 +251,8 @@ function unloadAfterQueue() {
 
 type ChatOpts = {
   signal: AbortSignal;
-  maxTokens: number;
+  /** a fixed limit, or one worked out from the loaded model's own reply length once it has loaded */
+  maxTokens: number | ((modelMax: number) => number);
   json?: string;
   /** think it through first: write reasoning notes, then answer from them */
   think?: boolean;
@@ -303,7 +299,8 @@ async function generate(messages: Message[], opts: ChatOpts): Promise<string> {
     opts.signal.addEventListener("abort", onAbort);
     // keep prompt + reply inside the context window
     const prompt = estimateTokens(messages.map((m) => m.content).join("\n")) + 40 * messages.length;
-    const maxTokens = Math.max(200, Math.min(opts.maxTokens, CONTEXT - prompt - 64));
+    const wanted = typeof opts.maxTokens === "number" ? opts.maxTokens : opts.maxTokens(MODELS[loadedTier].maxTokens);
+    const maxTokens = Math.max(200, Math.min(wanted, CONTEXT - prompt - 64));
     try {
       const stream = await engine.chat.completions.create({
         messages,
