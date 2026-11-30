@@ -1,5 +1,5 @@
 import type { Agent } from "./agents";
-import { chat, currentTier, MODELS } from "./browser-ai";
+import { chat } from "./browser-ai";
 import { examById } from "./exams";
 import { type Lang, translate } from "./i18n";
 import { quizItem } from "./schemas";
@@ -125,7 +125,7 @@ async function lesson(
     ],
     {
       signal,
-      maxTokens: MODELS[currentTier()].maxTokens + 200,
+      maxTokens: (max) => max + 200,
       think: task.mode === "think",
       temperature: 0.4,
       onText: (chunk) => {
@@ -164,7 +164,7 @@ async function lesson(
           },
           { role: "user", content: `Topic: ${task.prompt}\n\nLesson:\n${output.slice(0, 7000)}` },
         ],
-        { signal, maxTokens: MODELS[currentTier()].maxTokens + 300, temperature: 0.2 },
+        { signal, maxTokens: (max) => max + 300, temperature: 0.2 },
       );
     } catch (err) {
       if (signal.aborted) throw err;

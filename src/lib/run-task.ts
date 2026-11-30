@@ -1,5 +1,5 @@
 import type { Agent } from "./agents";
-import { chat, currentTier, describeImage, MODELS } from "./browser-ai";
+import { chat, describeImage } from "./browser-ai";
 import { type Key, type Lang, type Msg, translate } from "./i18n";
 import { countWords } from "./words";
 import { planOutput, type PlannedSubtask } from "./schemas";
@@ -274,7 +274,7 @@ function work(
       },
       { role: "user", content: `Task: ${task}\n\nYour part: ${sub.title}\n${sub.brief}${files ? `\n\n${files}` : ""}` },
     ],
-    { signal, maxTokens: MODELS[currentTier()].maxTokens, think, onText, onThink },
+    { signal, maxTokens: (max) => max, think, onText, onThink },
   );
 }
 
