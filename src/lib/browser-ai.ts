@@ -299,6 +299,8 @@ async function generate(messages: Message[], opts: ChatOpts): Promise<string> {
   {
     if (opts.signal.aborted) throw new DOMException("Aborted", "AbortError");
     const engine = await getEngine();
+    // cancelled while the model was loading: the abort listener below would never fire
+    if (opts.signal.aborted) throw new DOMException("Aborted", "AbortError");
     const onAbort = () => void engine.interruptGenerate();
     opts.signal.addEventListener("abort", onAbort);
     // keep prompt + reply inside the context window
@@ -368,6 +370,8 @@ export function describeImage(dataUrl: string, question: string, signal: AbortSi
     const onAbort = () => void engine.interruptGenerate();
     signal.addEventListener("abort", onAbort);
     try {
+      // cancelled while the vision model was loading: the abort listener above would never fire
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       const reply = await engine.chat.completions.create({
         messages: [
           {
