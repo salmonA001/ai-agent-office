@@ -88,7 +88,11 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
+/** Set once the office is being reset: nothing may write the old tasks back before the reload. */
+let resetting = false;
+
 function save(key: string, value: unknown) {
+  if (resetting) return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -449,6 +453,8 @@ export function Office() {
   }, []);
 
   const resetOffice = useCallback(() => {
+    // the cancelled tasks' last updates and the pagehide flush would otherwise save them again
+    resetting = true;
     for (const c of controllers.current.values()) c.abort();
     try {
       for (const k of ["office.tasks", "office.agents", "office.game", "office.rewarded", "office.custom"]) localStorage.removeItem(k);

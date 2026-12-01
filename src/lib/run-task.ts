@@ -462,6 +462,8 @@ export async function runTask(
       });
     } catch (err) {
       if (signal.aborted) throw err;
+      // a review that broke off part-way is not an improvement: keep the draft
+      better = "";
     }
     // a review that comes back much shorter probably lost content: keep the draft
     update((t) => ({ ...t, final: better.trim().length > draft.trim().length * 0.6 ? better : draft }));

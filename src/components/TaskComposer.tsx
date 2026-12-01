@@ -172,7 +172,18 @@ export function TaskComposer({
         );
       }
     }
-    if (read.length) setFiles((cur) => [...cur, ...read].slice(0, MAX_FILES));
+    if (read.length)
+      setFiles((cur) => {
+        // pictures are matched to their attachment by name, and pasted ones all arrive as "image.png"
+        const taken = new Set(cur.map((f) => f.name));
+        const named = read.map((f) => {
+          let name = f.name;
+          for (let n = 2; taken.has(name); n++) name = f.name.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+          taken.add(name);
+          return { ...f, name };
+        });
+        return [...cur, ...named].slice(0, MAX_FILES);
+      });
   };
 
   // with an exam picked, the text is only an optional focus
