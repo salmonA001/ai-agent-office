@@ -218,13 +218,14 @@ export function salvageQuestions(raw: string): QuizQuestion[] {
   return out;
 }
 
-/** Usable questions only: a real question, 3-6 different options, the answer among them. */
+/** Usable questions only: a real question, 3-6 different non-empty options, the answer among them. */
 function clean(questions: QuizQuestion[]) {
   const seen = new Set<string>();
   return questions
     .map((q) => ({
       question: q.question.trim(),
-      options: q.options.map((o) => o.trim()).filter(Boolean),
+      // no dropping blank options: that would shift every later option and point `answer` at the wrong one
+      options: q.options.map((o) => o.trim()),
       answer: q.answer,
       explanation: q.explanation.trim(),
     }))
@@ -234,6 +235,7 @@ function clean(questions: QuizQuestion[]) {
         q.question.length > 3 &&
         q.options.length >= 3 &&
         q.options.length <= 6 &&
+        q.options.every(Boolean) &&
         new Set(q.options.map((o) => o.toLowerCase())).size === q.options.length &&
         Number.isInteger(q.answer) &&
         q.answer >= 0 &&
